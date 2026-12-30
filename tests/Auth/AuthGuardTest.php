@@ -12,6 +12,9 @@ use Polidog\Relayer\Auth\Credentials;
 use Polidog\Relayer\Auth\Identity;
 use Polidog\Relayer\Auth\NativePasswordHasher;
 use Polidog\Relayer\Auth\UserProvider;
+use Polidog\Relayer\Tests\Fixtures\InheritedAuthPage;
+use Polidog\Relayer\Tests\Fixtures\OverriddenAuthPage;
+use Polidog\Relayer\Tests\Fixtures\UncachedPage;
 
 final class AuthGuardTest extends TestCase
 {
@@ -61,6 +64,26 @@ final class AuthGuardTest extends TestCase
         $decision = AuthGuard::decide(new Auth(), $auth);
 
         self::assertSame(AuthGuard::DECISION_ALLOW, $decision);
+    }
+
+    public function testAuthOnAParentPageAppliesToTheChild(): void
+    {
+        self::assertSame(['admin'], AuthGuard::extract(InheritedAuthPage::class)?->roles);
+    }
+
+    public function testAuthOnTheChildReplacesTheParents(): void
+    {
+        self::assertSame(['editor'], AuthGuard::extract(OverriddenAuthPage::class)?->roles);
+    }
+
+    public function testPageWithoutAuthAnywhereHasNone(): void
+    {
+        self::assertNull(AuthGuard::extract(UncachedPage::class));
+    }
+
+    public function testAnonymousRequestIsRefusedByAnInheritedAuth(): void
+    {
+        self::assertFalse(AuthGuard::enforce(InheritedAuthPage::class, $this->anonymous()));
     }
 
     /**
