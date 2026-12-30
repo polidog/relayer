@@ -1863,6 +1863,10 @@ final class ApiEndpoint extends PageComponent { /* ... */ }
 `#[Auth]` と `#[Cache]` の併用は問題ありませんが、ユーザー単位で
 ガートしているページは `Cache-Control: private` を選ぶのが無難です。
 
+親クラスの `#[Auth]` は、継承したページにも適用されます。共通の基底ページに
+付ければ、まとめて保護できます。ページ自身にも `#[Auth]` があれば、親のものを
+置き換えます。ロールは合算されません。
+
 `#[Auth]` を付けたページには認証器が必要です。`UserProvider` も
 `TokenVerifier` もバインドされていない場合、そのページへのリクエストは
 `$ctx->requireAuth()` と同じく `500` になり、原因がログに残ります。

@@ -74,18 +74,25 @@ final class AuthGuard
         return true;
     }
 
+    /**
+     * The `#[Auth]` that applies to $class: its own, or else the one on its
+     * nearest ancestor. PHP does not inherit attributes, so a guard declared
+     * on a base page is looked up here; the nearest one replaces those above.
+     */
     public static function extract(string $class): ?Auth
     {
         if (!\class_exists($class)) {
             return null;
         }
 
-        $attributes = (new ReflectionClass($class))->getAttributes(Auth::class);
-        if ([] === $attributes) {
-            return null;
+        for ($reflection = new ReflectionClass($class); false !== $reflection; $reflection = $reflection->getParentClass()) {
+            $attributes = $reflection->getAttributes(Auth::class);
+            if ([] !== $attributes) {
+                return $attributes[0]->newInstance();
+            }
         }
 
-        return $attributes[0]->newInstance();
+        return null;
     }
 
     /**

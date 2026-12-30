@@ -1870,6 +1870,10 @@ never produce a cacheable `304` that could leak to anonymous viewers
 through a shared cache. Combining `#[Auth]` + `#[Cache]` is fine —
 just prefer `Cache-Control: private` for per-user gated pages.
 
+`#[Auth]` on a parent class applies to the pages that extend it, so a base
+page can guard a whole section. If a page declares its own, that one replaces
+the parent's: the roles are not combined.
+
 A page with `#[Auth]` needs an authenticator. If neither a `UserProvider`
 nor a `TokenVerifier` is bound, requesting the page is a `500` that says so
 in the log, as `$ctx->requireAuth()` does — it is never served unchecked.
