@@ -219,7 +219,7 @@ final class CgiRunner implements NativeRunner
                 }
             }
 
-            if (null !== $stdin && [] !== $write) {
+            if (null !== $stdin && \in_array($stdin, $write, true)) {
                 $n = @\fwrite($stdin, \substr($body, $written));
                 if (\is_int($n) && $n > 0) {
                     $written += $n;

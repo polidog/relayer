@@ -120,8 +120,7 @@ final class InjectorContainer implements ContainerInterface
             // shared cache to an anonymous viewer. We also evaluate it
             // before resolving the page, so a redirect never touches the
             // page's dependencies.
-            $authenticator = $this->resolveAuthenticator();
-            if (null !== $authenticator && !AuthGuard::enforce($id, $authenticator, $this->currentRequest, $this->resolveLocaleResolver())) {
+            if (!AuthGuard::enforce($id, $this->resolveAuthenticator(), $this->currentRequest, $this->resolveLocaleResolver())) {
                 throw new StopRequest();
             }
 
