@@ -500,7 +500,7 @@ final class PageLoader
                     default => null,
                 },
                 Request::class === $typeName => $request ?? Request::fromGlobals(),
-                $isClass && null !== $typeName && null !== $this->container && $this->container->has($typeName) => $this->container->get($typeName),
+                $isClass && null !== $this->container && $this->container->has($typeName) => $this->container->get($typeName),
                 default => null,
             };
 
