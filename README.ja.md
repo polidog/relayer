@@ -1960,7 +1960,11 @@ Polidog\Relayer\Http\SessionStarter::leaveCookieParamsToApp();
 ### 注意点
 
 - 認証ガードは `InjectorContainer`（クラス型ページ）と factory 引数
-  リゾルバ（`Identity` 注入・`requireAuth`）で走ります。レイアウトは
+  リゾルバ（`Identity` 注入・`requireAuth`）で走ります。`#[Auth]` を
+  使えるのはクラス型ページだけです。ページの factory、描画クロージャ、
+  `route.php` のハンドラ、レイアウトに付けると、無視されずにエラーに
+  なります（`500`、原因はログに残ります）。関数では `$ctx->requireAuth()`
+  を使い、まとめて保護するときはページの基底クラスに付けてください。レイアウトは
   別経路で解決されるため自動ガードの対象外。レイアウト側で認証状態を
   読みたい場合は、コンストラクタに `?Authenticator` を注入して
   `render()` から `$auth?->user()` を呼んでください。

@@ -1966,6 +1966,10 @@ Polidog\Relayer\Http\SessionStarter::leaveCookieParamsToApp();
 
 - The auth guard runs in `InjectorContainer` (class-style pages) and
   in the factory-arg resolver (`Identity` injection / `requireAuth`).
+  `#[Auth]` works on class-style pages only. On a page factory, a render
+  closure, a `route.php` handler or a layout it is an error (`500`, with the
+  reason in the log) rather than being ignored: use `$ctx->requireAuth()` in
+  functions, and a page base class to guard a section.
   Layouts are not guarded — they're resolved separately. If you need
   layout-level auth state, inject `?Authenticator` into the layout
   constructor and read `$auth?->user()` from `render()`.

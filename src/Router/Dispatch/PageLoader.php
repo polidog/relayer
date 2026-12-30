@@ -212,6 +212,7 @@ final class PageLoader
     public function resolveFactoryArguments(Closure $factory, PageContext $context, string $pagePath, Request $request): array
     {
         $reflection = new ReflectionFunction($factory);
+        AuthGuard::rejectOnFunction($reflection, $pagePath);
         $args = [];
 
         foreach ($reflection->getParameters() as $parameter) {
@@ -359,6 +360,13 @@ final class PageLoader
         $className = $this->getClassFromFile($pagePath);
 
         if (null !== $className && \class_exists($className)) {
+            // InjectorContainer guards a PageComponent itself, ahead of its
+            // #[Cache]. Any other page class, or any other container, is
+            // guarded here.
+            if (!$this->container instanceof InjectorContainer || !\is_subclass_of($className, PageComponent::class)) {
+                AuthGuard::authorize($className, $this->resolveAuthenticator());
+            }
+
             $instance = $this->resolveInstance($className);
 
             if ($instance instanceof Renderable) {
@@ -404,6 +412,8 @@ final class PageLoader
             return null;
         }
 
+        AuthGuard::rejectOnLayout($className);
+
         $instance = $this->resolveInstance($className);
 
         if (!$instance instanceof LayoutInterface) {
@@ -433,6 +443,7 @@ final class PageLoader
         // used when the page needs to declare cache policy / metadata / etc.
         // before the render body executes.
         if ($result instanceof Closure) {
+            AuthGuard::rejectOnFunction(new ReflectionFunction($result), $pagePath);
             $renderFn = $result;
         // Single-level shorthand: factory IS the render — it returned an
         // Element directly. Re-wrap in a no-op closure so the same FunctionPage
