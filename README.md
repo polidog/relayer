@@ -1870,6 +1870,10 @@ never produce a cacheable `304` that could leak to anonymous viewers
 through a shared cache. Combining `#[Auth]` + `#[Cache]` is fine —
 just prefer `Cache-Control: private` for per-user gated pages.
 
+A page with `#[Auth]` needs an authenticator. If neither a `UserProvider`
+nor a `TokenVerifier` is bound, requesting the page is a `500` that says so
+in the log, as `$ctx->requireAuth()` does — it is never served unchecked.
+
 #### Function-style: `$ctx->requireAuth()` / `Identity` injection
 
 Function-style factories use a declarative guard on `PageContext`:

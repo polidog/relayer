@@ -1863,6 +1863,11 @@ final class ApiEndpoint extends PageComponent { /* ... */ }
 `#[Auth]` と `#[Cache]` の併用は問題ありませんが、ユーザー単位で
 ガートしているページは `Cache-Control: private` を選ぶのが無難です。
 
+`#[Auth]` を付けたページには認証器が必要です。`UserProvider` も
+`TokenVerifier` もバインドされていない場合、そのページへのリクエストは
+`$ctx->requireAuth()` と同じく `500` になり、原因がログに残ります。
+検査なしで表示されることはありません。
+
 #### 関数型: `$ctx->requireAuth()` / `Identity` 注入
 
 関数型ファクトリでは `PageContext` の宣言的ガードを使います:

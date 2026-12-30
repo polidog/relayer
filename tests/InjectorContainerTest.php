@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Polidog\Relayer\InjectorContainer;
 use Polidog\Relayer\Profiler\Profiler;
 use Polidog\Relayer\Profiler\RecordingProfiler;
+use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 final class InjectorContainerTest extends TestCase
@@ -118,6 +119,16 @@ final class InjectorContainerTest extends TestCase
         $container->get(Fixtures\UncachedPage::class);
 
         self::assertSame([], $profile->getEvents());
+    }
+
+    public function testAuthPageFailsWhenNoAuthenticatorIsConfigured(): void
+    {
+        $container = new InjectorContainer($this->compile(static function (): void {}));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('no authenticator is configured');
+
+        $container->get(Fixtures\AuthPage::class);
     }
 
     /**

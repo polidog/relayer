@@ -8,6 +8,7 @@ use Polidog\Relayer\Http\CachePolicy;
 use Polidog\Relayer\Http\Request;
 use Polidog\Relayer\I18n\LocaleResolver;
 use ReflectionClass;
+use RuntimeException;
 
 /**
  * Policy that reads {@see Auth} from a class and decides whether to allow
@@ -31,14 +32,27 @@ final class AuthGuard
      * allowed to proceed; false when headers have been written for a
      * redirect and the caller must terminate the request.
      *
+     * A null $auth means the app configured no authentication. A page without
+     * `#[Auth]` does not care; one that has it cannot be checked, so it fails
+     * instead of being served to everyone.
+     *
+     * @throws RuntimeException       when $class carries `#[Auth]` and $auth is null
      * @throws AuthorizationException on a 401 / 403, so AppRouter renders the
      *                                error page exactly as for `requireAuth()`
      */
-    public static function enforce(string $class, AuthenticatorInterface $auth, ?Request $request = null, ?LocaleResolver $locales = null): bool
+    public static function enforce(string $class, ?AuthenticatorInterface $auth, ?Request $request = null, ?LocaleResolver $locales = null): bool
     {
         $attribute = self::extract($class);
         if (null === $attribute) {
             return true;
+        }
+
+        if (null === $auth) {
+            throw new RuntimeException(\sprintf(
+                '%s declares #[Auth], but no authenticator is configured. '
+                . 'Register a Polidog\Relayer\Auth\UserProvider (session login) or a Polidog\Relayer\Auth\Token\TokenVerifier (bearer tokens) in your AppConfigurator.',
+                $class,
+            ));
         }
 
         $decision = self::decide($attribute, $auth);
