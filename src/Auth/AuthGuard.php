@@ -8,6 +8,7 @@ use Polidog\Relayer\Http\CachePolicy;
 use Polidog\Relayer\Http\Request;
 use Polidog\Relayer\I18n\LocaleResolver;
 use ReflectionClass;
+use ReflectionFunction;
 use RuntimeException;
 
 /**
@@ -42,9 +43,32 @@ final class AuthGuard
      */
     public static function enforce(string $class, ?AuthenticatorInterface $auth, ?Request $request = null, ?LocaleResolver $locales = null): bool
     {
+        try {
+            self::authorize($class, $auth);
+        } catch (AuthorizationException $exception) {
+            if (self::DECISION_REDIRECT !== $exception->decision) {
+                throw $exception;
+            }
+            self::sendRedirect(self::redirectLocation($exception->redirectTo, $request, $locales));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * {@see enforce()} without the header write: returns when $class may be
+     * served, and throws otherwise, the login redirect included.
+     *
+     * @throws RuntimeException       when $class carries `#[Auth]` and $auth is null
+     * @throws AuthorizationException when the current user may not see $class
+     */
+    public static function authorize(string $class, ?AuthenticatorInterface $auth): void
+    {
         $attribute = self::extract($class);
         if (null === $attribute) {
-            return true;
+            return;
         }
 
         if (null === $auth) {
@@ -56,22 +80,41 @@ final class AuthGuard
         }
 
         $decision = self::decide($attribute, $auth);
-
-        switch ($decision) {
-            case self::DECISION_ALLOW:
-                return true;
-
-            case self::DECISION_REDIRECT:
-                self::sendRedirect(self::redirectLocation($attribute->redirectTo, $request, $locales));
-
-                return false;
-
-            case self::DECISION_UNAUTHORIZED:
-            case self::DECISION_FORBIDDEN:
-                throw new AuthorizationException($decision, $attribute->redirectTo);
+        if (self::DECISION_ALLOW !== $decision) {
+            throw new AuthorizationException($decision, $attribute->redirectTo);
         }
+    }
 
-        return true;
+    /**
+     * Refuse `#[Auth]` on a function (a page factory, a render closure, a
+     * `route.php` handler). It is a class attribute and nothing evaluates it
+     * there, so the page would look guarded and be public.
+     *
+     * @throws RuntimeException when $function carries `#[Auth]`
+     */
+    public static function rejectOnFunction(ReflectionFunction $function, string $file): void
+    {
+        if ([] !== $function->getAttributes(Auth::class)) {
+            throw new RuntimeException(\sprintf(
+                '#[Auth] on a function has no effect (%s). Call $ctx->requireAuth() inside it instead.',
+                $file,
+            ));
+        }
+    }
+
+    /**
+     * Refuse `#[Auth]` on a layout, which is not guarded either.
+     *
+     * @throws RuntimeException when $class carries `#[Auth]`
+     */
+    public static function rejectOnLayout(string $class): void
+    {
+        if (null !== self::extract($class)) {
+            throw new RuntimeException(\sprintf(
+                '#[Auth] on the layout %s has no effect. Put it on each page, or on a page class they extend.',
+                $class,
+            ));
+        }
     }
 
     /**
