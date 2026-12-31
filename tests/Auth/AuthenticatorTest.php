@@ -10,6 +10,7 @@ use Polidog\Relayer\Auth\Authenticator;
 use Polidog\Relayer\Auth\Credentials;
 use Polidog\Relayer\Auth\Identity;
 use Polidog\Relayer\Auth\NativePasswordHasher;
+use Polidog\Relayer\Auth\PasswordHasher;
 use Polidog\Relayer\Auth\UserProvider;
 
 final class AuthenticatorTest extends TestCase
@@ -45,6 +46,55 @@ final class AuthenticatorTest extends TestCase
 
         self::assertNull($auth->attempt('nobody@example.com', 'anything'));
         self::assertFalse($auth->check());
+    }
+
+    public function testUnknownUserCostsAsManyHashOperationsAsAWrongPassword(): void
+    {
+        // Each operation takes the full bcrypt time, so an extra one tells an
+        // attacker which identifiers exist.
+        $hasher = new class implements PasswordHasher {
+            public int $operations = 0;
+
+            public function hash(string $plain): string
+            {
+                ++$this->operations;
+
+                return 'hash:' . $plain;
+            }
+
+            public function verify(string $plain, string $hash): bool
+            {
+                ++$this->operations;
+
+                return 'hash:' . $plain === $hash;
+            }
+
+            public function needsRehash(string $hash): bool
+            {
+                return false;
+            }
+        };
+        $provider = new class implements UserProvider {
+            public function findByIdentifier(string $identifier): ?Credentials
+            {
+                return 'alice' === $identifier ? new Credentials(new Identity(1, 'Alice'), 'hash:secret') : null;
+            }
+        };
+
+        $operations = [];
+        foreach (['alice', 'nobody', 'nobody'] as $identifier) {
+            $hasher->operations = 0;
+            // A new instance each time, as in a new PHP-FPM request.
+            self::assertNull((new Authenticator(new ArraySessionStorage(), $provider, $hasher))->attempt($identifier, 'WRONG'));
+            $operations[] = $hasher->operations;
+        }
+
+        self::assertSame([1, 1, 1], $operations);
+    }
+
+    public function testUnknownUserWithANullByteInThePasswordIsAnOrdinaryFailure(): void
+    {
+        self::assertNull($this->makeAuthenticator(new ArraySessionStorage())->attempt('nobody@example.com', "a\0b"));
     }
 
     public function testLogoutClearsSessionAndRotatesId(): void

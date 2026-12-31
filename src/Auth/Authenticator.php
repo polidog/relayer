@@ -40,8 +40,6 @@ final class Authenticator implements AuthenticatorInterface
 {
     private const SESSION_KEY = 'relayer.auth.identity';
 
-    private ?string $dummyHash = null;
-
     /**
      * `$session` is required (it is the whole point of this class).
      * `$users`/`$hasher` are optional so a token-first app gets a working
@@ -78,10 +76,12 @@ final class Authenticator implements AuthenticatorInterface
         if (null === $credentials) {
             // Equalise the response time between "user not found" and
             // "user found but wrong password" so an attacker cannot use
-            // timing to enumerate valid identifiers. The dummy hash is a
-            // real hash produced by the configured hasher so verify()
-            // does the full algorithmic work.
-            $hasher->verify($password, $this->getDummyHash($hasher));
+            // timing to enumerate valid identifiers. Hashing costs the same
+            // as the one verify() a known identifier pays; verifying against
+            // a dummy hash would cost two, as the dummy has to be made
+            // first. The input is fixed because hash() may reject a
+            // submitted password (bcrypt throws on a null byte).
+            $hasher->hash('relayer-timing-equaliser');
 
             return null;
         }
@@ -149,18 +149,5 @@ final class Authenticator implements AuthenticatorInterface
         }
 
         return false;
-    }
-
-    /**
-     * Lazily produce a real hash via the configured hasher. Computed
-     * once per Authenticator instance and reused so the cost is paid
-     * only on the first unknown-identifier attempt within a request.
-     * Takes the hasher explicitly: it is only reachable from
-     * {@see attempt()} past the null-guard, so the type stays non-null.
-     */
-    private function getDummyHash(PasswordHasher $hasher): string
-    {
-        // Plain ASCII so bcrypt accepts it (bcrypt rejects null bytes).
-        return $this->dummyHash ??= $hasher->hash('relayer-timing-equaliser');
     }
 }
