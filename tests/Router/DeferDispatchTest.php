@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Polidog\Relayer\Tests\Router;
 
 use Closure;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Polidog\Relayer\Auth\Authenticator;
+use Polidog\Relayer\Auth\Identity;
 use Polidog\Relayer\Auth\SessionStorage;
 use Polidog\Relayer\Http\OriginGuard;
 use Polidog\Relayer\Http\Request;
@@ -314,6 +317,94 @@ final class DeferDispatchTest extends TestCase
         $output = $this->runApp($rosanna, $container);
 
         self::assertStringContainsString('<span data-id="locale">/_defer/locale-badge:Alice</span>', $output);
+    }
+
+    public function testAuthOnADeferredComponentIsAnError(): void
+    {
+        // Nothing evaluates it there, and the endpoint is a public GET.
+        \file_put_contents(
+            $this->workDir . '/src/Components/Orders.psx',
+            <<<'PSX'
+                <?php
+                namespace App\Components;
+                use Polidog\Relayer\Auth\Auth;
+                use Polidog\Rosanna\Defer\Defer;
+                use Polidog\Rosanna\Html\H;
+                use Polidog\Rosanna\Runtime\Element;
+                use function Polidog\Rosanna\Defer\deferred;
+
+                return deferred(
+                    #[Auth] fn(array $props): Element => <p>the secret</p>,
+                    defer: new Defer(name: 'orders'),
+                );
+                PSX,
+        );
+
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['REQUEST_URI'] = '/_defer/orders';
+        $_GET = [];
+
+        $output = $this->runApp($this->bootRosanna(new InjectorContainer(new ContainerBuilder())));
+
+        self::assertSame(500, \http_response_code());
+        self::assertStringNotContainsString('the secret', $output);
+    }
+
+    /**
+     * The pattern the README gives for a fragment that shows private data.
+     */
+    #[DataProvider('provideDeferredComponentAuthorizesThroughTheAuthenticatorCases')]
+    public function testDeferredComponentAuthorizesThroughTheAuthenticator(?Identity $viewer, string $expected): void
+    {
+        \file_put_contents(
+            $this->workDir . '/src/Components/Orders.psx',
+            <<<'PSX'
+                <?php
+                namespace App\Components;
+                use Polidog\Relayer\Auth\Authenticator;
+                use Polidog\Rosanna\Defer\Defer;
+                use Polidog\Rosanna\Html\H;
+                use Polidog\Rosanna\Runtime\Element;
+                use function Polidog\Rosanna\Defer\deferred;
+
+                return deferred(
+                    function (array $props, Authenticator $auth): Element {
+                        $user = $auth->user();
+                        if (null === $user) {
+                            return <p>Please sign in.</p>;
+                        }
+
+                        return <p>orders of {$user->id}</p>;
+                    },
+                    defer: new Defer(name: 'orders', cacheControl: 'private, no-store'),
+                );
+                PSX,
+        );
+
+        $auth = new Authenticator(new ArraySessionStorage());
+        if (null !== $viewer) {
+            $auth->login($viewer);
+        }
+        $builder = new ContainerBuilder();
+        $builder->set(Authenticator::class, $auth);
+
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['REQUEST_URI'] = '/_defer/orders?userId=2';
+        $_GET = ['userId' => '2'];
+
+        $output = $this->runApp($this->bootRosanna(new InjectorContainer($builder)));
+
+        self::assertStringContainsString($expected, $output);
+    }
+
+    /**
+     * @return iterable<string, array{?Identity, string}>
+     */
+    public static function provideDeferredComponentAuthorizesThroughTheAuthenticatorCases(): iterable
+    {
+        yield 'signed out' => [null, 'Please sign in.'];
+
+        yield 'signed in' => [new Identity(1, 'Alice'), 'orders of 1'];
     }
 
     private function bootRosanna(?ContainerInterface $container = null): RosannaDefer

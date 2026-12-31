@@ -1967,12 +1967,34 @@ Polidog\Relayer\Http\SessionStarter::leaveCookieParamsToApp();
 - The auth guard runs in `InjectorContainer` (class-style pages) and
   in the factory-arg resolver (`Identity` injection / `requireAuth`).
   `#[Auth]` works on class-style pages only. On a page factory, a render
-  closure, a `route.php` handler or a layout it is an error (`500`, with the
-  reason in the log) rather than being ignored: use `$ctx->requireAuth()` in
-  functions, and a page base class to guard a section.
+  closure, a `route.php` handler, a PSX component or a layout it is an error
+  (`500`, with the reason in the log) rather than being ignored: use
+  `$ctx->requireAuth()` in functions, and a page base class to guard a
+  section.
   Layouts are not guarded — they're resolved separately. If you need
   layout-level auth state, inject `?Authenticator` into the layout
   constructor and read `$auth?->user()` from `render()`.
+- **A deferred component has to authorize itself.** `/_defer/{name}` is a
+  public GET: `#[Auth]` or `requireAuth()` on the page that shows the
+  component does not cover it, and neither does `middleware.php`. Its
+  `$props` come from the query string, so anyone can change them. Take the
+  user from `Authenticator`, never from a prop, and check that a record named
+  by a prop belongs to them:
+
+  ```php
+  return deferred(
+      function (array $props, Authenticator $auth, OrderRepository $orders): Element {
+          $user = $auth->user();
+          if (null === $user) {
+              return <p>Please sign in.</p>;
+          }
+
+          // Not $props['userId']: the visitor controls it.
+          return <OrderList orders={$orders->forUser($user->id)} />;
+      },
+      defer: new Defer(name: 'orders', cacheControl: 'private, no-store'),
+  );
+  ```
 - `?next=<path>` on the login redirect is same-origin only, but it comes
   from the URL, so anyone can craft it. Validate it on the login page with
   `AuthGuard::safeNext($request->query('next'), '/dashboard')`: paths with a

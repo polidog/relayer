@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Polidog\Relayer\Psx;
 
 use Closure;
+use Polidog\Relayer\Auth\AuthGuard;
 use Polidog\Relayer\Profiler\Profiler;
 use Polidog\Rosanna\Defer\Deferred;
 use Psr\Container\ContainerInterface;
@@ -117,7 +118,9 @@ final class ContainerPsxComponent
      */
     private function withArguments(Closure $component): Closure
     {
-        $parameters = new ReflectionFunction($component)->getParameters();
+        $function = new ReflectionFunction($component);
+        AuthGuard::rejectOnFunction($function, $this->fqcn);
+        $parameters = $function->getParameters();
 
         return function (array $props) use ($component, $parameters): mixed {
             $arguments = [];
