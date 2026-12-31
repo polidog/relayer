@@ -25,6 +25,11 @@ use Polidog\Relayer\Db\PdoDatabase;
  * so behavior stays explicit (no implicit cross-host hops, no silently
  * leaked `Authorization` header). A caller that wants to follow one reads
  * `Location` and issues the next request itself.
+ *
+ * Only `http` and `https` URLs are requested. cURL itself also speaks
+ * `file`, `ftp`, `gopher` and more, which would turn a URL taken from user
+ * input into a local file read. Internal hosts are still reachable: an app
+ * that requests user-supplied URLs has to check the host itself.
  */
 final class CurlHttpClient implements HttpClient
 {
@@ -102,6 +107,9 @@ final class CurlHttpClient implements HttpClient
     ): array {
         $options = [
             \CURLOPT_URL => $url,
+            // Not CURLOPT_PROTOCOLS_STR: PHP lacks it when built against
+            // libcurl older than 7.85.
+            \CURLOPT_PROTOCOLS => \CURLPROTO_HTTP | \CURLPROTO_HTTPS,
             \CURLOPT_RETURNTRANSFER => true,
             \CURLOPT_HTTPHEADER => $this->formatHeaders($headers),
             \CURLOPT_HEADERFUNCTION => static function (CurlHandle $handle, string $line) use (&$responseHeaders): int {

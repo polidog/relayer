@@ -2533,6 +2533,10 @@ $res = $this->http->request(
   same way a SELECT returning zero rows is not a `DatabaseException`).
 - **Timeouts** — a stuck endpoint surfaces as an `HttpClientException`
   within the configured timeout instead of hanging the worker.
+- **HTTP only** — a URL with any scheme other than `http` / `https`
+  (`file://`, `ftp://` …) is an `HttpClientException`. Internal addresses are
+  **not** blocked: before requesting a URL that came from user input, check
+  its host against an allowlist.
 - **Request-scoped cache** — identical safe requests (`GET` / `HEAD` with
   the same method + URL + headers) hit an in-process cache for the rest of
   the request. Non-safe methods (`POST` / `PUT` / `PATCH` / `DELETE` …)
