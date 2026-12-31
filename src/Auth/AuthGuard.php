@@ -87,7 +87,7 @@ final class AuthGuard
 
     /**
      * Refuse `#[Auth]` on a function (a page factory, a render closure, a
-     * `route.php` handler). It is a class attribute and nothing evaluates it
+     * `route.php` handler, a PSX component). It is a class attribute and nothing evaluates it
      * there, so the page would look guarded and be public.
      *
      * @throws RuntimeException when $function carries `#[Auth]`
@@ -96,7 +96,7 @@ final class AuthGuard
     {
         if ([] !== $function->getAttributes(Auth::class)) {
             throw new RuntimeException(\sprintf(
-                '#[Auth] on a function has no effect (%s). Call $ctx->requireAuth() inside it instead.',
+                '#[Auth] on a function has no effect (%s). Call $ctx->requireAuth() inside it instead, or check the Authenticator in a component.',
                 $file,
             ));
         }

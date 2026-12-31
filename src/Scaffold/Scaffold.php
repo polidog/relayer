@@ -31,7 +31,7 @@ final class Scaffold
      * the value in effect when it was scaffolded; `upgrade` (future) diffs
      * the recorded value against this constant.
      */
-    public const int STRUCTURE_VERSION = 12;
+    public const int STRUCTURE_VERSION = 13;
 
     /** Composer script publishing `public/rosanna-defer.js`. */
     public const string ASSET_PUBLISHER = 'Polidog\Rosanna\Defer\Installer\AssetInstaller::publish';
@@ -320,6 +320,20 @@ final class Scaffold
                     'd1ca03972801bc06e2500231823901cfd96093be74d1268e015fc32a99efb954',
                 ],
             ],
+            // v13 tells agents that deferred components authorize themselves,
+            // and where #[Auth] works.
+            13 => [
+                'RELAYER.md' => [
+                    // v2, as first shipped
+                    'd11ffc5a1f59a9a616d830522865bde2b8b3b35a1ccb6df81c1c045717b0f0de',
+                    // v2-v3
+                    '0e91f3d7f41e5a14dfaec2127f0def89149e4f207be883c68035232b38392f7c',
+                    // v4-v8
+                    '0af8ccfdea1aa495a1d005319f29cd2749bb41f10f21f482a7591bbad2a254dc',
+                    // v8-v12
+                    '2ca991ff9e37e6fe5f59ce8b472a65b655ebb6c6322d817331014aaf91452e26',
+                ],
+            ],
         ];
     }
 
@@ -580,7 +594,12 @@ final class Scaffold
             ## Auth / cache / validation
 
             - `#[Auth(roles: ['admin'])]` on class pages, or
-              `$ctx->requireAuth(['admin'])` in function pages.
+              `$ctx->requireAuth(['admin'])` in function pages and
+              `route.php` handlers. `#[Auth]` anywhere else is an error.
+            - A deferred component (`/_defer/{name}`) is a public GET that
+              page auth and `middleware.php` do not cover, and its `$props`
+              come from the query string. Check `Authenticator` inside it
+              and never trust a user id from a prop.
             - `#[Cache(maxAge: 60, etag: 'v1')]` or `$ctx->cache(new
               Cache(...))`.
             - `Validator::object([...])->safeParse($input)`.

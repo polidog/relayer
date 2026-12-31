@@ -1962,12 +1962,32 @@ Polidog\Relayer\Http\SessionStarter::leaveCookieParamsToApp();
 - 認証ガードは `InjectorContainer`（クラス型ページ）と factory 引数
   リゾルバ（`Identity` 注入・`requireAuth`）で走ります。`#[Auth]` を
   使えるのはクラス型ページだけです。ページの factory、描画クロージャ、
-  `route.php` のハンドラ、レイアウトに付けると、無視されずにエラーに
+  `route.php` のハンドラ、PSX コンポーネント、レイアウトに付けると、無視されずにエラーに
   なります（`500`、原因はログに残ります）。関数では `$ctx->requireAuth()`
   を使い、まとめて保護するときはページの基底クラスに付けてください。レイアウトは
   別経路で解決されるため自動ガードの対象外。レイアウト側で認証状態を
   読みたい場合は、コンストラクタに `?Authenticator` を注入して
   `render()` から `$auth?->user()` を呼んでください。
+- **deferred コンポーネントは自分で認可してください。** `/_defer/{name}` は
+  公開の GET です。表示元のページに付けた `#[Auth]` や `requireAuth()` も、
+  `middleware.php` も効きません。`$props` はクエリ文字列から来るので、誰でも
+  書き換えられます。ユーザーは prop ではなく `Authenticator` から取り、prop で
+  指定されたレコードは本人のものか確認してください:
+
+  ```php
+  return deferred(
+      function (array $props, Authenticator $auth, OrderRepository $orders): Element {
+          $user = $auth->user();
+          if (null === $user) {
+              return <p>ログインしてください。</p>;
+          }
+
+          // $props['userId'] は使わない。訪問者が書き換えられる。
+          return <OrderList orders={$orders->forUser($user->id)} />;
+      },
+      defer: new Defer(name: 'orders', cacheControl: 'private, no-store'),
+  );
+  ```
 - ログインリダイレクトの `?next=<path>` は同一オリジン専用ですが、URL から
   来る値なので誰でも細工できます。ログインページでは
   `AuthGuard::safeNext($request->query('next'), '/dashboard')` で検証して

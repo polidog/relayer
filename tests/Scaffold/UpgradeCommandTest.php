@@ -327,6 +327,19 @@ final class UpgradeCommandTest extends TestCase
         self::assertStringContainsString('! src/Pages/page.psx', $this->captured());
     }
 
+    public function testRefreshesUntouchedAgentConventions(): void
+    {
+        $this->writeComposer(['extra' => ['relayer' => ['structure_version' => 12]]]);
+        \file_put_contents($this->project . '/RELAYER.md', self::priorContent('RELAYER.md', 12));
+
+        self::assertSame(0, UpgradeCommand::run([], $this->capture(), $this->project), $this->captured());
+
+        $updated = (string) \file_get_contents($this->project . '/RELAYER.md');
+        self::assertSame(Scaffold::files()['RELAYER.md'], $updated);
+        self::assertStringContainsString('/_defer/{name}', $updated);
+        self::assertStringContainsString('~ RELAYER.md', $this->captured());
+    }
+
     public function testLeavesALocallyModifiedTemplateAloneAndSaysSo(): void
     {
         $this->writeComposer([
